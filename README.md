@@ -1,12 +1,17 @@
-# gk
+# gk (gk-lang)
 
 ![gk CI](https://github.com/kukrejaagirish/gk/actions/workflows/ci.yml/badge.svg)
 ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 ![PyPI](https://img.shields.io/pypi/v/gk-lang)
 ![Release](https://img.shields.io/github/v/release/kukrejaagirish/gk)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)
+![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0b0f14.svg)
 
-**A security-first scripting language where untrusted data is tainted by default, privileged effects require explicit capability gates, and unsafe flows fail both in CI and at runtime.**
+**A minimalist, security-first scripting language by Girish Ramesh Kukreja where untrusted data is tainted by default, privileged effects require explicit capability gates, and unsafe flows fail both in CI and at runtime.**
+
+🌐 **Project site & docs:** [https://kukrejaagirish.github.io/gk/](https://kukrejaagirish.github.io/gk/) · 📝 **Technical deep-dive:** [Hashnode article](https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates) · 📦 **PyPI:** [`gk-lang`](https://pypi.org/project/gk-lang/)
+
+> *Note:* `gk` (`gk-lang`) is a security-first scripting language focused on taint tracking, capability gates, and static analysis (`gk check`). It is unrelated to Charles Hall's `cmh25/gk` k-style array programming language.
 
 Try it in one command (zero external dependencies):
 
@@ -148,14 +153,19 @@ examples/
   c_lib/          Real C shared library sample (Makefile + gk_demo.c)
 .github/workflows/
   ci.yml          GitHub Actions workflow running tests + `gk check`
-docs/images/
-  01-hello-and-c-ffi.png
-  02-taint-tracking.png
-  03-capability-gates.png
-  04-tests-and-ast.png
-  05-static-checker-ci.png
-  06-loops-and-data.png
-  07-windows-cmd-check.png
+docs/
+  .nojekyll       GitHub Pages static hosting marker
+  index.html      Landing page with SEO & JSON-LD schema
+  robots.txt      Crawler directive
+  sitemap.xml     Sitemap for search engines
+  images/
+    01-hello-and-c-ffi.png
+    02-taint-tracking.png
+    03-capability-gates.png
+    04-tests-and-ast.png
+    05-static-checker-ci.png
+    06-loops-and-data.png
+    07-windows-cmd-check.png
 tests/
   test_gk.py
 ARCHITECTURE.md

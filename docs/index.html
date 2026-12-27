@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gk (gk-lang) — Security-First Scripting Language by Girish Ramesh Kukreja</title>
+  <meta name="description" content="gk (gk-lang) is a minimalist, security-first scripting language by Girish Ramesh Kukreja featuring built-in taint tracking, explicit capability gates, C ABI interop, and the gk check static analyzer.">
+  <meta name="keywords" content="gk, gk-lang, gk programming language, Girish Ramesh Kukreja, taint tracking, capability gates, static analysis, appsec, security scripting language, python">
+  <meta name="author" content="Girish Ramesh Kukreja">
+  <link rel="canonical" href="https://kukrejaagirish.github.io/gk/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="gk (gk-lang) — Security-First Scripting Language">
+  <meta property="og:description" content="Built-in taint tracking, explicit capability gates, and static CI analysis in a zero-dependency Python runtime. Created by Girish Ramesh Kukreja.">
+  <meta property="og:url" content="https://kukrejaagirish.github.io/gk/">
+  <meta property="og:image" content="https://raw.githubusercontent.com/kukrejaagirish/gk/main/docs/images/05-static-checker-ci.png">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="gk (gk-lang) — Security-First Scripting Language">
+  <meta name="twitter:description" content="Minimalist scripting language with built-in taint tracking, capability gates, and gk check static analyzer.">
+  <meta name="twitter:image" content="https://raw.githubusercontent.com/kukrejaagirish/gk/main/docs/images/05-static-checker-ci.png">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareSourceCode",
+        "name": "gk (gk-lang)",
+        "alternateName": ["gk-lang", "gk security scripting language"],
+        "description": "Minimalist, security-first scripting language with built-in runtime and static taint tracking, explicit capability gates (cap fs, cap net, cap exec), and a C ABI interop architecture.",
+        "url": "https://kukrejaagirish.github.io/gk/",
+        "codeRepository": "https://github.com/kukrejaagirish/gk",
+        "downloadUrl": "https://pypi.org/project/gk-lang/",
+        "version": "0.2.1",
+        "license": "https://opensource.org/licenses/MIT",
+        "programmingLanguage": ["Python", "C"],
+        "keywords": "taint tracking, capability gates, static analysis, scripting language, appsec, security",
+        "author": {
+          "@id": "https://kukrejaagirish.github.io/gk/#author"
+        },
+        "sameAs": [
+          "https://github.com/kukrejaagirish/gk",
+          "https://pypi.org/project/gk-lang/",
+          "https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates"
+        ]
+      },
+      {
+        "@type": "Person",
+        "@id": "https://kukrejaagirish.github.io/gk/#author",
+        "name": "Girish Ramesh Kukreja",
+        "url": "https://github.com/kukrejaagirish",
+        "sameAs": [
+          "https://github.com/kukrejaagirish",
+          "https://www.linkedin.com/in/girish-ramesh-kukreja-a12b37365",
+          "https://hashnode.com/@kukrejagirish",
+          "https://pypi.org/project/gk-lang/"
+        ],
+        "jobTitle": "Cybersecurity Researcher"
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #121821;
+      --border: #222c3a;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #39d353;
+      --accent-soft: rgba(57, 211, 83, 0.12);
+      --blue: #58a6ff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    header {
+      padding: 56px 0 36px;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(57, 211, 83, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      font-size: clamp(2rem, 4.5vw, 3rem);
+      margin: 0 0 12px;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+    .subtitle {
+      font-size: 1.12rem;
+      color: var(--muted);
+      max-width: 720px;
+      margin: 0 0 24px;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #07110a;
+      border-color: var(--accent);
+    }
+    .btn:hover { text-decoration: none; opacity: 0.92; }
+    .note {
+      font-size: 0.88rem;
+      color: var(--muted);
+      background: var(--surface);
+      border-left: 3px solid var(--blue);
+      padding: 10px 14px;
+      border-radius: 0 6px 6px 0;
+      max-width: 780px;
+    }
+    section {
+      padding: 40px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    h2 {
+      font-size: 1.45rem;
+      margin: 0 0 16px;
+      letter-spacing: -0.01em;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    pre {
+      background: #070a0e;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      color: #d6e2ef;
+      margin: 12px 0;
+    }
+    code { font-family: var(--mono); font-size: 0.92em; color: #c9e3ff; }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 20px;
+    }
+    figure {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #070a0e;
+    }
+    figcaption {
+      padding: 10px 14px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+    ul {
+      padding-left: 20px;
+      color: var(--muted);
+    }
+    li { margin-bottom: 8px; }
+    li strong { color: var(--text); }
+    footer {
+      padding: 28px 0 44px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <div class="badge">v0.2.1 on PyPI · MIT License · Zero External Dependencies</div>
+      <h1>gk <span style="color: var(--muted); font-weight: 400;">(gk-lang)</span></h1>
+      <p class="subtitle">
+        A minimalist, security-first scripting language by <strong>Girish Ramesh Kukreja</strong> where untrusted data is tainted by default, privileged effects require explicit capability gates, and unsafe flows fail both in CI and at runtime.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://pypi.org/project/gk-lang/">Install on PyPI (gk-lang)</a>
+        <a class="btn" href="https://github.com/kukrejaagirish/gk">View on GitHub</a>
+        <a class="btn" href="https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates">Read the Deep-Dive</a>
+      </div>
+      <div class="note">
+        <strong>Looking for the right <code>gk</code>?</strong> This project (<strong>gk-lang</strong>) is a security-first scripting language focused on taint tracking, capability gates, and static analysis built by Girish Ramesh Kukreja. It is distinct from Charles Hall's <code>cmh25/gk</code> k-style array programming language.
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section>
+      <h2>Quick Start</h2>
+      <p style="color: var(--muted); margin-top: 0;">Install the pure-Python reference interpreter and static analyzer in one command (Python 3.10+, zero external dependencies):</p>
+      <pre>pip install gk-lang
+gk --version
+gk check app.gk
+gk check --json app.gk
+gk run --strict app.gk</pre>
+      <p style="color: var(--muted); margin-bottom: 6px;">Example catching unsafe flows <em>before</em> execution:</p>
+      <pre>cap exec
+cap fs
+
+let raw = ffi_call("py:upper", "whoami")
+print exec(raw)
+print http_get("https://example.com/health")</pre>
+      <p style="color: var(--muted); font-size: 0.93rem;">
+        <code>gk check</code> exits with code <code>1</code> and reports <code>error [TAINTED_SINK]</code> (tainted foreign data reaching <code>exec()</code>), <code>error [MISSING_CAP]</code> (missing <code>cap net</code> for <code>http_get()</code>), and <code>warning [UNUSED_CAP]</code> (<code>cap fs</code> declared but unused).
+      </p>
+    </section>
+
+    <section>
+      <h2>Core Security Guarantees</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>Static Checker (<code>gk check</code>)</h3>
+          <p>Detects tainted flows into sensitive sinks (<code>exec()</code>, <code>read_file()</code>, <code>http_get()</code>), missing <code>cap</code> declarations, and unused least-privilege warnings with <code>--json</code> output for CI/GitHub Actions.</p>
+        </div>
+        <div class="card">
+          <h3>Runtime Taint Tracking</h3>
+          <p>Untrusted inputs and foreign FFI return values carry a <code>tainted</code> flag by default, including element-level tracking inside arrays and maps. Sensitive sinks reject tainted values until passed through <code>sanitize()</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Explicit Capability Gates</h3>
+          <p>Privileged effects require top-level declarations (<code>cap fs</code>, <code>cap net</code>, <code>cap exec</code>). Scripts cannot silently access disk, network, or shell commands.</p>
+        </div>
+        <div class="card">
+          <h3>C ABI Interop Roadmap</h3>
+          <p>Designed around one shared IR targeting C, C++, Rust, Python, and R over the C ABI, with live C and C++ shared library examples already in the repository.</p>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Live Terminal Screenshots</h2>
+      <div class="shots">
+        <figure>
+          <img src="images/05-static-checker-ci.png" alt="gk check static taint and capability analyzer output" loading="lazy">
+          <figcaption>Static taint &amp; capability checker (<code>gk check</code>, <code>--json</code> exit codes for CI).</figcaption>
+        </figure>
+        <figure>
+          <img src="images/07-windows-cmd-check.png" alt="gk check running on Windows CMD from PyPI gk-lang v0.2.1" loading="lazy">
+          <figcaption>Windows CMD running <code>pip install gk-lang</code> v0.2.1 straight from PyPI.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/06-loops-and-data.png" alt="gk v0.2 loops, arrays, maps and element-level taint tracking" loading="lazy">
+          <figcaption>Loops, arrays, maps, and element-level taint tracking with passing tests.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/01-hello-and-c-ffi.png" alt="gk hello world and C ABI FFI demo" loading="lazy">
+          <figcaption>Hello World &amp; C ABI FFI bridge where foreign outputs are tainted by default.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/02-taint-tracking.png" alt="gk runtime taint tracking blocking unsanitized data" loading="lazy">
+          <figcaption>Runtime taint tracking: sanitized input allowed vs raw tainted sink blocked.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/03-capability-gates.png" alt="gk capability gates enforcing cap fs declaration" loading="lazy">
+          <figcaption>Capability gates requiring explicit <code>cap fs</code> before reading files.</figcaption>
+        </figure>
+        <figure>
+          <img src="images/04-tests-and-ast.png" alt="gk unit tests and AST inspector" loading="lazy">
+          <figcaption>Unit test suite and AST inspector CLI (<code>gk ast</code>).</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section>
+      <h2>pre-commit Integration</h2>
+      <p style="color: var(--muted); margin-top: 0;">Gate commits containing <code>.gk</code> scripts automatically using <a href="https://pre-commit.com">pre-commit</a>:</p>
+      <pre>repos:
+  - repo: https://github.com/kukrejaagirish/gk
+    rev: v0.2.1
+    hooks:
+      - id: gk-check</pre>
+    </section>
+
+    <section>
+      <h2>Roadmap</h2>
+      <ul>
+        <li><strong>v0.2 (done):</strong> <code>while</code>/<code>for</code> loops, <code>break</code>/<code>continue</code>, arrays/maps with element-level taint, <code>line:col</code> error spans, <code>gk check</code> (<code>--json</code>), <code>gk run --strict</code>, GitHub Actions CI, C &amp; C++ shared library examples, and PyPI publishing (<code>gk-lang</code> v0.2.1).</li>
+        <li><strong>v0.3:</strong> Shared IR and bytecode VM for faster execution and tooling.</li>
+        <li><strong>v0.4:</strong> Real Rust <code>cdylib</code> and live compiled <code>.so</code>/<code>.dylib</code> FFI loader, plus Python <code>ctypes</code> and R <code>.Call</code> bridges.</li>
+        <li><strong>v0.5:</strong> SARIF output for GitHub Code Scanning.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div>Built by <strong>Girish Ramesh Kukreja</strong> · Cybersecurity Researcher · MIT License</div>
+      <div class="footer-links">
+        <a href="https://github.com/kukrejaagirish/gk">GitHub Repo</a>
+        <a href="https://pypi.org/project/gk-lang/">PyPI (gk-lang)</a>
+        <a href="https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates">Hashnode Article</a>
+        <a href="https://www.linkedin.com/in/girish-ramesh-kukreja-a12b37365">LinkedIn</a>
+        <a href="https://hashnode.com/@kukrejagirish">Hashnode Profile</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
