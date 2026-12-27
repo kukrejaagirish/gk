@@ -4,3 +4,7 @@ __pycache__/
 dist/
 build/
 .venv/
+# Locally built C++ ABI example
+examples/cpp_abi/*.so
+examples/cpp_abi/*.dylib
+examples/cpp_abi/*.dll
