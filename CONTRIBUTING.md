@@ -72,7 +72,7 @@ gk run --strict examples/loops_and_data.gk
 
 `gk check` exits with code `1` when there are errors (`TAINTED_SINK`, `MISSING_CAP`)
 and `0` otherwise, so it can gate a build directly. `examples/unsafe_ci_demo.gk`
-is *supposed* to fail — it is the negative fixture.
+is *supposed* to fail — it is the negative fixture. For guidance on sanitizing each sink (and runnable examples under `examples/sanitizers/`), see [`docs/sanitizers.md`](docs/sanitizers.md).
 
 ## Code style
 
