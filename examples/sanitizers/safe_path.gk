@@ -1,0 +1,6 @@
+# Safe file read sink using sanitize_path() validator
+cap fs
+
+let raw = tainted("logs/app.log")
+let clean = sanitize_path(raw)
+print read_file(clean)
