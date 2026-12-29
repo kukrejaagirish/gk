@@ -1,0 +1,6 @@
+# Safe shell sink using sanitize_shell() validator
+cap exec
+
+let raw = tainted("echo hello")
+let clean = sanitize_shell(raw)
+print exec(clean)
