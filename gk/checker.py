@@ -245,7 +245,7 @@ class StaticChecker:
                     )
                 return ret_origin
 
-            if expr.name == "is_tainted":
+            if expr.name in ("is_tainted", "sanitize_path", "sanitize_shell"):
                 return None
 
             if expr.name == "push":
