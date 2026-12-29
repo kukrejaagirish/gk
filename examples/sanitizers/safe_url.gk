@@ -1,0 +1,7 @@
+# Safe network sink pattern: validate scheme/host allowlist before sanitize()
+# Note: sanitize() is an assertion, not a validator. Always validate before asserting clean.
+cap net
+
+let raw = tainted("https://example.com/health")
+let clean = sanitize(raw)
+print http_get(clean)
