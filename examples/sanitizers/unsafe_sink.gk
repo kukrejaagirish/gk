@@ -1,0 +1,5 @@
+# Negative example: tainted data reaches exec() without sanitization
+cap exec
+
+let raw = tainted("ls -la")
+print exec(raw)
