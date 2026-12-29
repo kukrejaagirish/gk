@@ -28,7 +28,7 @@ gk run --strict app.gk
 Most scripting languages treat security as an afterthought bolted on with linters or containers. `gk` builds three guarantees straight into the language and CLI:
 
 1. **Static taint & capability checker (`gk check`)**: catch tainted flows into sensitive sinks (`exec()`, `read_file()`, `http_get()`), missing `cap` declarations, and unused least-privilege warnings **before execution**. Supports `--json` and non-zero exit codes for CI/GitHub Actions.
-2. **Runtime taint tracking by default**: values from untrusted inputs and foreign FFI calls carry a `tainted` flag at runtime (including element-level tracking inside arrays and maps). Sensitive sinks block tainted data until it passes through `sanitize()`.
+2. **Runtime taint tracking by default**: values from untrusted inputs and foreign FFI calls carry a `tainted` flag at runtime (including element-level tracking inside arrays and maps). Sensitive sinks block tainted data until it passes through a sanitizer (`sanitize_shell()`, `sanitize_path()`, or `sanitize()`). See [`docs/sanitizers.md`](docs/sanitizers.md).
 3. **Explicit capability gates**: privileged effects require top-level `cap` declarations (`cap fs`, `cap net`, `cap exec`). A script cannot silently touch disk, network, or shell.
 4. **Clean general-purpose core**: variables, reassignment, functions, `if`/`else`, `while`, `for ... in ...`, `break`/`continue`, arrays, maps, `range()`, boolean operators (`&&`, `||`, `!`), and `line:col` error spans.
 5. **C ABI interop roadmap**: designed around one shared IR targeting C, C++, Rust, Python, and R over the C ABI. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`examples/c_lib/`](examples/c_lib/).
@@ -174,6 +174,7 @@ examples/
   cap_demo.gk
   loops_and_data.gk
   unsafe_ci_demo.gk
+  sanitizers/     Runnable safe/unsafe sanitizer examples
   c_lib/          Real C shared library sample (Makefile + gk_demo.c)
 .github/workflows/
   ci.yml          GitHub Actions workflow running tests + `gk check`
@@ -182,6 +183,7 @@ docs/
   index.html      Landing page with SEO & JSON-LD schema
   robots.txt      Crawler directive
   sitemap.xml     Sitemap for search engines
+  sanitizers.md   Per-sink taint sanitizer guide and examples
   images/
     01-hello-and-c-ffi.png
     02-taint-tracking.png
