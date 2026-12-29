@@ -392,6 +392,48 @@ class Interpreter:
         if name == "is_tainted":
             return GkValue(bool(args[0].tainted), tainted=False)
 
+        if name == "sanitize_path":
+            if len(args) != 1:
+                raise GkRuntimeError(f"sanitize_path() expects 1 arg, got {len(args)}", line, col)
+            raw = str(args[0].value)
+            if not raw:
+                raise SecurityError("sanitize_path() rejected empty path.", line, col)
+            if "\x00" in raw:
+                raise SecurityError("sanitize_path() rejected null byte in path.", line, col)
+            if "\\" in raw:
+                raise SecurityError(
+                    f"sanitize_path() rejected backslash in path '{raw}'.", line, col
+                )
+            if raw.startswith("/") or (len(raw) >= 2 and raw[1] == ":" and raw[0].isalpha()):
+                raise SecurityError(
+                    f"sanitize_path() rejected absolute path '{raw}'.", line, col
+                )
+            if any(part == ".." for part in raw.split("/")):
+                raise SecurityError(
+                    f"sanitize_path() rejected path traversal in '{raw}'.", line, col
+                )
+            return GkValue(raw, tainted=False, origin=None)
+
+        if name == "sanitize_shell":
+            if len(args) != 1:
+                raise GkRuntimeError(f"sanitize_shell() expects 1 arg, got {len(args)}", line, col)
+            raw = str(args[0].value)
+            if not raw:
+                raise SecurityError("sanitize_shell() rejected empty shell input.", line, col)
+            if "\x00" in raw or "\n" in raw or "\r" in raw:
+                raise SecurityError(
+                    "sanitize_shell() rejected control character in shell input.", line, col
+                )
+            forbidden = ";|&`$><(){}\\*?!'\""
+            bad = next((ch for ch in raw if ch in forbidden), None)
+            if bad is not None:
+                raise SecurityError(
+                    f"sanitize_shell() rejected shell metacharacter '{bad}' in '{raw}'.",
+                    line,
+                    col,
+                )
+            return GkValue(raw, tainted=False, origin=None)
+
         if name == "len":
             if len(args) != 1:
                 raise GkRuntimeError(f"len() expects 1 arg, got {len(args)}", line, col)
