@@ -115,6 +115,30 @@ Running `gk check examples/unsafe_ci_demo.gk` exits with code `1` and reports:
 - `error [MISSING_CAP]`: missing `cap net` for `http_get()`
 - `warning [UNUSED_CAP]`: `cap fs` declared but never used
 
+## GitHub Actions
+
+Use the composite action to check scripts without executing them:
+
+```yaml
+- uses: actions/checkout@v4
+- uses: kukrejaagirish/gk@main
+  with:
+    paths: "scripts/**/*.gk"
+```
+
+The action installs `gk` from the selected action revision and checks every
+matching file with `gk check --json`. Inputs:
+
+- `paths` (default: `examples/*.gk`): a file path or glob relative to the
+  checkout; use a YAML multiline string to supply one pattern per line.
+  Recursive globs (`**`) are supported; unmatched patterns fail the action.
+- `python-version` (default: `3.11`): Python version for the checker (3.10+).
+- `fail-on-warnings` (default: `false`): set to `"true"` to fail on warnings
+  as well as errors.
+
+The action always fails on checker errors, and writes a Job Summary with
+the result and diagnostic counts for each file. The checker never runs the scripts.
+
 ## pre-commit hook
 
 `gk` ships a [pre-commit](https://pre-commit.com) hook that runs `gk check` on

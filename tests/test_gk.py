@@ -194,5 +194,64 @@ class TestGkV2StaticChecker(unittest.TestCase):
         self.assertIn("TAINTED_SINK", err.getvalue())
 
 
+class TestCompositeAction(unittest.TestCase):
+    def test_action_runner(self):
+        import os
+        import runpy
+        import subprocess
+        import sys
+        import tempfile
+        from unittest.mock import patch
+
+        root = Path(__file__).resolve().parents[1]
+        runner = runpy.run_path(str(root / ".github/action/check.py"))["main"]
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            safe = directory / "hello world.gk"
+            safe.write_text('print "hello"\n', encoding="utf-8")
+            nested = directory / "nested"
+            nested.mkdir()
+            nested_safe = nested / "hello.gk"
+            nested_safe.write_text('print "hello"\n', encoding="utf-8")
+            warning = directory / "warning.gk"
+            warning.write_text('cap fs\nprint "hello"\n', encoding="utf-8")
+            unsafe = root / "examples/unsafe_ci_demo.gk"
+            syntax_error = directory / "syntax.gk"
+            syntax_error.write_text("let =\n", encoding="utf-8")
+            summary = directory / "summary.md"
+            real_run = subprocess.run
+
+            # Exercise the actual CLI even when running tests without installing gk.
+            def run_checker(args, **kwargs):
+                self.assertEqual(args[:3], ["gk", "check", "--json"])
+                return real_run([sys.executable, "-m", "gk.cli", *args[1:]], **kwargs)
+
+            for paths, strict, expected, fragments in [
+                (str(safe), "false", 0, ["hello world.gk | Pass | 0 | 0"]),
+                (str(directory / "**/hello.gk"), "false", 0,
+                 ["hello.gk | Pass | 0 | 0"]),
+                (str(warning), "false", 0, ["warning.gk | Pass | 0 | 1"]),
+                (str(warning), "true", 1, ["warning.gk | Fail | 0 | 1"]),
+                (f"{safe}\n{unsafe}", "false", 1,
+                 ["hello world.gk | Pass | 0 | 0", "unsafe_ci_demo.gk | Fail | 2 | 1"]),
+                (str(syntax_error), "false", 1, ["syntax.gk | Fail (checker error)"]),
+                (str(directory / "absent*.gk"), "false", 1, ["No matching files"]),
+                (f"{safe}\n{directory / 'hello*.gk'}", "false", 0,
+                 ["hello world.gk | Pass | 0 | 0"]),
+            ]:
+                with self.subTest(paths=paths, strict=strict):
+                    summary.write_text("Previous summary\n", encoding="utf-8")
+                    with patch.dict(os.environ, {"GK_CHECK_PATHS": paths,
+                                                 "GK_FAIL_ON_WARNINGS": strict,
+                                                 "GITHUB_STEP_SUMMARY": str(summary)}):
+                        with patch("subprocess.run", side_effect=run_checker):
+                            with redirect_stdout(io.StringIO()):
+                                self.assertEqual(runner(), expected)
+                    output = summary.read_text(encoding="utf-8")
+                    self.assertTrue(output.startswith("Previous summary\n"))
+                    for fragment in fragments:
+                        self.assertEqual(output.count(fragment), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,32 @@
+name: gk action self-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check-action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the safe example
+        uses: ./
+        with:
+          paths: examples/hello.gk
+      - name: Check the deliberately unsafe example
+        id: unsafe
+        continue-on-error: true
+        uses: ./
+        with:
+          paths: examples/unsafe_ci_demo.gk
+      - name: Assert that the unsafe example fails the action
+        if: always()
+        shell: bash
+        env:
+          UNSAFE_OUTCOME: ${{ steps.unsafe.outcome }}
+        run: test "$UNSAFE_OUTCOME" = failure
