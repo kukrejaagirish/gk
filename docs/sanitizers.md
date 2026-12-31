@@ -14,6 +14,8 @@ In `gk`, every value originating from external input (`tainted(...)`), file read
 
 `sanitize_shell()` and `sanitize_path()` validate their argument at runtime and raise `SecurityError` on dangerous input. The static checker (`gk check`) treats both as returning clean (untainted) values, while `read_file()` and `http_get()` continue to taint their return values because external responses are untrusted.
 
+> **Demo mode & capability model note:** In the current pure-Python reference interpreter, `exec()`, `read_file()`, and `http_get()` execute in safe simulated mode (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`). Capability statements (`cap exec`, `cap fs`, `cap net`) are currently self-declared by the script for CI auditing and runtime checks; host/CLI-enforced capability policy flags are planned on the roadmap.
+
 ## Per-Sink Guidance
 
 ### 1. `exec(cmd)` — Shell injection (`cap exec`)
