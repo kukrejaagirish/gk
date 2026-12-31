@@ -205,10 +205,40 @@ class Interpreter:
                 col,
             )
 
+    def _find_taint(self, val: Any, _seen: Optional[Set[int]] = None) -> Optional[str]:
+        if _seen is None:
+            _seen = set()
+        if id(val) in _seen:
+            return None
+        if isinstance(val, GkValue):
+            _seen.add(id(val))
+            if val.tainted:
+                return val.origin or "external"
+            return self._find_taint(val.value, _seen)
+        if isinstance(val, list):
+            _seen.add(id(val))
+            for item in val:
+                origin = self._find_taint(item, _seen)
+                if origin is not None:
+                    return origin
+            return None
+        if isinstance(val, dict):
+            _seen.add(id(val))
+            for k, v in val.items():
+                origin = self._find_taint(k, _seen)
+                if origin is not None:
+                    return origin
+                origin = self._find_taint(v, _seen)
+                if origin is not None:
+                    return origin
+            return None
+        return None
+
     def _reject_tainted(self, val: GkValue, sink: str, line: int = 0, col: int = 0) -> None:
-        if val.tainted:
+        origin = self._find_taint(val)
+        if origin is not None:
             raise SecurityError(
-                f"Tainted value blocked at sink '{sink}' (origin: {val.origin or 'external'}). Use sanitize(...) first.",
+                f"Tainted value blocked at sink '{sink}' (origin: {origin}). Use sanitize(...) first.",
                 line,
                 col,
             )
@@ -390,7 +420,7 @@ class Interpreter:
             return GkValue(f"[sim:http_get] {format_value(args[0])}", tainted=True, origin="net")
 
         if name == "is_tainted":
-            return GkValue(bool(args[0].tainted), tainted=False)
+            return GkValue(self._find_taint(args[0]) is not None, tainted=False)
 
         if name == "sanitize_path":
             if len(args) != 1:

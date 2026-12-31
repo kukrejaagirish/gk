@@ -21,7 +21,7 @@ gk check app.gk
 gk run --strict app.gk
 ```
 
-> **Status:** v0.2.1 (pure-Python reference interpreter + static analyzer, zero external dependencies). Intended for experimenting with language-level security guardrails, gating scripts in CI, and shaping the core spec before building the compiled IR and native runtime.
+> **Status:** v0.2.1 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are currently self-declared inside scripts for CI auditing and least-privilege clarity; CLI/host-enforced capability policy (e.g. `--allow-cap`) is planned on the roadmap.
 
 ## Why gk
 
@@ -29,7 +29,7 @@ Most scripting languages treat security as an afterthought bolted on with linter
 
 1. **Static taint & capability checker (`gk check`)**: catch tainted flows into sensitive sinks (`exec()`, `read_file()`, `http_get()`), missing `cap` declarations, and unused least-privilege warnings **before execution**. Supports `--json` and non-zero exit codes for CI/GitHub Actions.
 2. **Runtime taint tracking by default**: values from untrusted inputs and foreign FFI calls carry a `tainted` flag at runtime (including element-level tracking inside arrays and maps). Sensitive sinks block tainted data until it passes through a sanitizer (`sanitize_shell()`, `sanitize_path()`, or `sanitize()`). See [`docs/sanitizers.md`](docs/sanitizers.md).
-3. **Explicit capability gates**: privileged effects require top-level `cap` declarations (`cap fs`, `cap net`, `cap exec`). A script cannot silently touch disk, network, or shell.
+3. **Explicit capability gates**: privileged effects require top-level `cap` declarations (`cap fs`, `cap net`, `cap exec`) so scripts declare their intended effects explicitly for static review and runtime checks (host/CLI-enforced capability policies are on the roadmap).
 4. **Clean general-purpose core**: variables, reassignment, functions, `if`/`else`, `while`, `for ... in ...`, `break`/`continue`, arrays, maps, `range()`, boolean operators (`&&`, `||`, `!`), and `line:col` error spans.
 5. **C ABI interop roadmap**: designed around one shared IR targeting C, C++, Rust, Python, and R over the C ABI. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`examples/c_lib/`](examples/c_lib/).
 
@@ -201,7 +201,7 @@ pyproject.toml
 ## Roadmap
 
 - **v0.2 (done):** `while`/`for` loops, `break`/`continue`, arrays/maps with element-level taint, `line:col` error spans, static taint & capability checker (`gk check`, `--json`) and `gk run --strict`, GitHub Actions CI workflow, C ABI sample library
-- **v0.3:** shared IR and bytecode VM for faster execution and easier tooling
+- **v0.3:** shared IR and bytecode VM, plus CLI/host-enforced capability policy (e.g. `--allow-cap`) so untrusted scripts cannot self-grant capabilities
 - **v0.4:** real Rust `cdylib` and live compiled `.so`/`.dylib` FFI loader in `gk`, plus Python `ctypes` and R `.Call` bridges
 - **v0.5:** SARIF output for GitHub Code Scanning (`gk-lang` published to PyPI in v0.2.1)
 

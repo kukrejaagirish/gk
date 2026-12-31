@@ -341,5 +341,123 @@ print exec(c)
         self.assertEqual(code, 1)
         self.assertIn("TAINTED_SINK", out.getvalue())
 
+class TestAuditRegressions(unittest.TestCase):
+    def test_runtime_blocks_tainted_element_in_list_and_nested_containers(self):
+        cases = [
+            """
+            cap exec
+            print exec([tainted("rm -rf /")])
+            """,
+            """
+            cap exec
+            let payload = [{"cmd": tainted("id")}]
+            print exec(payload)
+            """,
+            """
+            cap exec
+            let cmds = []
+            push(cmds, tainted("whoami"))
+            print exec(cmds)
+            """,
+            """
+            cap exec
+            let req = {"user": "girish"}
+            req["cmd"] = tainted("whoami")
+            print exec(req)
+            """,
+        ]
+        for code in cases:
+            with self.subTest(code=code.strip().splitlines()[-1]):
+                with self.assertRaises(SecurityError):
+                    run_code(code)
+
+    def test_is_tainted_reflects_container_contents_while_keeping_element_precision(self):
+        out = run_code("""
+        let req = {
+          "user": "girish",
+          "token": tainted("secret-tok")
+        }
+        print is_tainted(req)
+        print is_tainted(req["user"])
+        print is_tainted(req["token"])
+        print is_tainted([tainted("x")])
+        print is_tainted(["clean"])
+        """)
+        self.assertEqual(out, ["True", "False", "True", "True", "False"])
+
+    def test_static_checker_propagates_taint_through_function_calls(self):
+        diags = check_code("""
+        cap exec
+        fn run_cmd(c) {
+          return exec(c)
+        }
+        let u = tainted("rm -rf /")
+        print run_cmd(u)
+        """)
+        self.assertTrue(any(d.code == "TAINTED_SINK" for d in diags))
+
+        multi_hop = check_code("""
+        cap exec
+        fn inner(x) {
+          return exec(x)
+        }
+        fn outer(y) {
+          return inner(y)
+        }
+        print outer(tainted("whoami"))
+        """)
+        self.assertTrue(any(d.code == "TAINTED_SINK" for d in multi_hop))
+
+        clean_call = check_code("""
+        cap exec
+        fn run_cmd(c) {
+          return exec(c)
+        }
+        print run_cmd("echo ok")
+        """)
+        self.assertEqual(clean_call, [])
+
+    def test_static_checker_handles_recursive_functions_without_crashing(self):
+        direct = check_code("""
+        fn fact(n) {
+          if n <= 1 {
+            return 1
+          }
+          return n * fact(n - 1)
+        }
+        print fact(5)
+        """)
+        self.assertEqual(direct, [])
+
+        mutual = check_code("""
+        fn is_even(n) {
+          if n == 0 {
+            return true
+          }
+          return is_odd(n - 1)
+        }
+        fn is_odd(n) {
+          if n == 0 {
+            return false
+          }
+          return is_even(n - 1)
+        }
+        print is_even(4)
+        """)
+        self.assertEqual(mutual, [])
+
+        tainted_rec = check_code("""
+        cap exec
+        fn bad(x, n) {
+          if n <= 0 {
+            return exec(x)
+          }
+          return bad(x, n - 1)
+        }
+        print bad(tainted("id"), 2)
+        """)
+        self.assertTrue(any(d.code == "TAINTED_SINK" for d in tainted_rec))
+
+
 if __name__ == "__main__":
     unittest.main()
