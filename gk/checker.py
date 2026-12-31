@@ -42,12 +42,16 @@ class StaticChecker:
         self.used_caps: Set[str] = set()
         self.functions: Dict[str, ast.FnDecl] = {}
         self.diagnostics: List[Diagnostic] = []
+        self._call_stack: Set[Tuple[str, Tuple[bool, ...]]] = set()
+        self._seen_diagnostics: Set[Tuple[str, str, str, int, int]] = set()
 
     def check(self, program: ast.Program) -> List[Diagnostic]:
         self.declared_caps = {}
         self.used_caps = set()
         self.functions = {}
         self.diagnostics = []
+        self._call_stack = set()
+        self._seen_diagnostics = set()
 
         # Pass 1: collect top-level capabilities and function declarations
         for stmt in program.statements:
@@ -77,7 +81,11 @@ class StaticChecker:
         return self.diagnostics
 
     def _error(self, code: str, message: str, line: int, col: int) -> None:
-        self.diagnostics.append(Diagnostic("error", code, message, line, col))
+        diag = Diagnostic("error", code, message, line, col)
+        key = (diag.severity, diag.code, diag.message, diag.line, diag.col)
+        if key not in self._seen_diagnostics:
+            self._seen_diagnostics.add(key)
+            self.diagnostics.append(diag)
 
     def _check_stmt(self, stmt: ast.Node, env: Dict[str, Optional[str]], emit: bool) -> Optional[str]:
         if isinstance(stmt, ast.CapStmt):
@@ -88,7 +96,14 @@ class StaticChecker:
             fn_env = dict(env)
             for p in stmt.params:
                 fn_env[p] = None
-            self._check_block(stmt.body, fn_env, emit=emit)
+            call_key = (stmt.name, tuple(False for _ in stmt.params))
+            if call_key in self._call_stack:
+                return None
+            self._call_stack.add(call_key)
+            try:
+                self._check_block(stmt.body, fn_env, emit=emit)
+            finally:
+                self._call_stack.discard(call_key)
             return None
 
         if isinstance(stmt, ast.LetStmt):
@@ -261,10 +276,17 @@ class StaticChecker:
 
             if expr.name in self.functions:
                 fn = self.functions[expr.name]
+                call_key = (expr.name, tuple(bool(t) for t in arg_taints))
+                if call_key in self._call_stack:
+                    return None
                 fn_env = dict(env)
                 for param, taint in zip(fn.params, arg_taints):
                     fn_env[param] = taint
-                return self._check_block(fn.body, fn_env, emit=False)
+                self._call_stack.add(call_key)
+                try:
+                    return self._check_block(fn.body, fn_env, emit=emit)
+                finally:
+                    self._call_stack.discard(call_key)
 
             return None
 
