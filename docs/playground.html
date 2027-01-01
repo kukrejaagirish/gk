@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>gk (gk-lang) Interactive Playground — Try Taint Tracking in Your Browser</title>
+  <meta name="description" content="Run gk-lang code, static taint checks, and capability gates directly in your browser with zero install. Powered by Pyodide running the real gk interpreter.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="gk (gk-lang) Interactive Browser Playground">
+  <meta property="og:description" content="Try taint tracking, capability gates, and gk check static analysis live in your browser with zero install.">
+  <meta property="og:url" content="https://kukrejaagirish.github.io/gk/playground.html">
+  <meta property="og:image" content="https://raw.githubusercontent.com/kukrejaagirish/gk/main/docs/images/05-static-checker-ci.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://kukrejaagirish.github.io/gk/playground.html">
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --surface: #121821;
+      --surface-2: #0d121a;
+      --border: #222c3a;
+      --text: #e6edf3;
+      --muted: #9aa7b8;
+      --accent: #39d353;
+      --accent-soft: rgba(57, 211, 83, 0.12);
+      --danger: #f85149;
+      --danger-soft: rgba(248, 81, 73, 0.14);
+      --warn: #d29922;
+      --blue: #58a6ff;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      line-height: 1.5;
+    }
+    a { color: var(--blue); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: var(--text);
+    }
+    .brand .pill {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(57, 211, 83, 0.35);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .nav-links a { color: var(--muted); }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    select, button {
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+    select:focus, button:focus, textarea:focus {
+      outline: 2px solid rgba(88, 166, 255, 0.45);
+      outline-offset: 1px;
+    }
+    button:hover { border-color: #38465a; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-run {
+      background: var(--accent);
+      color: #07110a;
+      border-color: var(--accent);
+      font-weight: 700;
+      padding: 7px 16px;
+    }
+    .btn-run:hover { opacity: 0.92; border-color: var(--accent); }
+    .btn-check {
+      background: rgba(88, 166, 255, 0.14);
+      color: var(--blue);
+      border-color: rgba(88, 166, 255, 0.4);
+      font-weight: 600;
+    }
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--warn);
+      display: inline-block;
+    }
+    .dot.ready { background: var(--accent); }
+    .dot.error { background: var(--danger); }
+
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      min-height: 460px;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+    }
+    .pane + .pane {
+      border-left: 1px solid var(--border);
+    }
+    .pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .exit-pill {
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .exit-ok {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid rgba(57, 211, 83, 0.35);
+    }
+    .exit-fail {
+      color: var(--danger);
+      background: var(--danger-soft);
+      border: 1px solid rgba(248, 81, 73, 0.35);
+    }
+
+    #editor {
+      flex: 1;
+      width: 100%;
+      resize: none;
+      border: 0;
+      background: #070a0e;
+      color: #d6e2ef;
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      padding: 16px;
+      tab-size: 2;
+      white-space: pre;
+      overflow: auto;
+    }
+    #output {
+      flex: 1;
+      margin: 0;
+      padding: 16px;
+      background: #070a0e;
+      color: #d6e2ef;
+      font-family: var(--mono);
+      font-size: 0.88rem;
+      line-height: 1.55;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .out-stderr { color: #ff7b72; }
+    .out-muted { color: var(--muted); }
+    .out-ok { color: var(--accent); }
+
+    .foot {
+      padding: 9px 20px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 52px;
+      right: 20px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .toast.show { opacity: 1; }
+
+    @media (max-width: 820px) {
+      .workspace {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(280px, 1fr) minmax(240px, 1fr);
+      }
+      .pane + .pane {
+        border-left: 0;
+        border-top: 1px solid var(--border);
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <a href="./" style="color: var(--text); text-decoration: none;">gk <span style="color: var(--muted); font-weight: 400;">(gk-lang)</span></a>
+      <span class="pill">Live Playground</span>
+    </div>
+    <nav class="nav-links">
+      <a href="./">Overview</a>
+      <a href="https://github.com/kukrejaagirish/gk">GitHub</a>
+      <a href="https://pypi.org/project/gk-lang/">PyPI</a>
+      <a href="https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates">Deep-Dive</a>
+    </nav>
+  </header>
+
+  <div class="toolbar">
+    <div class="controls">
+      <select id="preset" aria-label="Load example">
+        <option value="unsafe_ci_demo">Example: unsafe_ci_demo.gk</option>
+        <option value="container_taint">Example: container_taint.gk</option>
+        <option value="taint_demo">Example: taint_demo.gk</option>
+        <option value="cap_demo">Example: cap_demo.gk</option>
+        <option value="loops_and_data">Example: loops_and_data.gk</option>
+        <option value="hello">Example: hello.gk</option>
+      </select>
+      <select id="mode" aria-label="Command mode">
+        <option value="check">gk check</option>
+        <option value="run">gk run</option>
+        <option value="run_strict">gk run --strict</option>
+        <option value="check_json">gk check --json</option>
+        <option value="ast">gk ast</option>
+        <option value="tokens">gk tokens</option>
+      </select>
+      <button id="runBtn" class="btn-run" disabled>Run</button>
+      <button id="checkBtn" class="btn-check" disabled>Static Check</button>
+      <button id="shareBtn" title="Copy shareable link">Share</button>
+      <button id="copyBtn" title="Copy output">Copy Output</button>
+    </div>
+    <div class="status">
+      <span id="statusDot" class="dot"></span>
+      <span id="statusText">Loading Python runtime...</span>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <section class="pane">
+      <div class="pane-header">
+        <span id="filename">unsafe_ci_demo.gk</span>
+        <span>Ctrl+Enter / Cmd+Enter to run</span>
+      </div>
+      <textarea id="editor" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="gk code editor"></textarea>
+    </section>
+
+    <section class="pane">
+      <div class="pane-header">
+        <span id="cmdLabel">$ gk check unsafe_ci_demo.gk</span>
+        <span id="exitBadge"></span>
+      </div>
+      <pre id="output"><span class="out-muted">Initializing real gk interpreter locally in your browser (zero server, powered by Pyodide)...</span></pre>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>Runs 100% locally in your browser via Pyodide using the real <code>gk</code> source (no backend server).</span>
+    <span>Note: built-in sinks (<code>[sim:exec]</code>, <code>[sim:read_file]</code>, <code>[sim:http_get]</code>) run in safe simulated demo mode.</span>
+  </footer>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+  <script>
+    const PRESETS = {
+      unsafe_ci_demo: {
+        file: "unsafe_ci_demo.gk",
+        code: `# Intentional vulnerabilities caught by \`gk check\` BEFORE execution
+cap exec
+cap fs
+
+let raw = ffi_call("py:upper", "whoami")
+print exec(raw)
+print http_get("https://example.com/health")
+`
+      },
+      container_taint: {
+        file: "container_taint.gk",
+        code: `# Container taint tracking: tainted values inside lists are still blocked
+cap exec
+
+let args = [tainted("rm -rf /")]
+print exec(args)
+`
+      },
+      taint_demo: {
+        file: "taint_demo.gk",
+        code: `# Taint tracking demo: sanitize() clears taint before reaching exec()
+cap exec
+
+let raw = tainted("ls -la")
+let clean = sanitize(raw)
+print exec(clean)
+`
+      },
+      cap_demo: {
+        file: "cap_demo.gk",
+        code: `# Capability enforcement demo (remove \`cap fs\` to see it fail)
+cap fs
+
+let path = "README.md"
+print read_file(path)
+`
+      },
+      loops_and_data: {
+        file: "loops_and_data.gk",
+        code: `# Loops, arrays, maps, and element-level taint tracking
+let items = ["auth", "billing", "audit"]
+push(items, "alerts")
+
+print "modules: " + len(items)
+for m in items {
+  print " - " + m
+}
+
+let sum = 0
+let i = 1
+while i <= 5 {
+  sum = sum + i
+  i = i + 1
+}
+print "sum(1..5) = " + sum
+
+let req = {
+  "user": "girish",
+  "payload": tainted("'; DROP TABLE users;--")
+}
+
+print "user tainted: " + is_tainted(req["user"])
+print "payload tainted: " + is_tainted(req["payload"])
+`
+      },
+      hello: {
+        file: "hello.gk",
+        code: `# gk basic demo: functions and C ABI bridge
+fn greet(name) {
+  return "hello, " + name
+}
+
+let msg = greet("girish")
+print msg
+
+let n = ffi_call("c:strlen", "hello")
+print n
+print is_tainted(n)
+`
+      }
+    };
+
+    const MODE_CMD = {
+      check: "gk check",
+      run: "gk run",
+      run_strict: "gk run --strict",
+      check_json: "gk check --json",
+      ast: "gk ast",
+      tokens: "gk tokens"
+    };
+
+    const RUNNER_PY = `
+import json, pprint
+from gk.lexer import LexError, tokenize
+from gk.parser import ParseError, parse_source
+from gk.interpreter import Interpreter, GkRuntimeError
+from gk.checker import check_program, format_diagnostic
+
+def _fmt_err(kind, exc, filename, source_lines):
+    line = getattr(exc, "line", 0)
+    col = getattr(exc, "col", 0)
+    if line and 1 <= line <= len(source_lines):
+        return (
+            f"{filename}:{line}:{col}: {kind}: {exc}\\n"
+            f"  | {source_lines[line - 1]}\\n"
+            f"  | {' ' * max(col - 1, 0)}^"
+        )
+    return f"{kind}: {exc}"
+
+def run_gk(source, mode="run", filename="playground.gk"):
+    source_lines = source.splitlines()
+    if mode == "tokens":
+        try:
+            toks = [str(t) for t in tokenize(source)]
+            return json.dumps({"ok": True, "exit_code": 0, "stdout": "\\n".join(toks), "stderr": ""})
+        except LexError as exc:
+            return json.dumps({"ok": False, "exit_code": 1, "stdout": "", "stderr": _fmt_err("lex error", exc, filename, source_lines)})
+
+    try:
+        program = parse_source(source)
+    except (LexError, ParseError) as exc:
+        return json.dumps({"ok": False, "exit_code": 1, "stdout": "", "stderr": _fmt_err("syntax error", exc, filename, source_lines)})
+
+    if mode == "ast":
+        return json.dumps({"ok": True, "exit_code": 0, "stdout": pprint.pformat(program), "stderr": ""})
+
+    if mode in ("check", "check_json"):
+        diags = check_program(program)
+        errors = [d for d in diags if d.severity == "error"]
+        if mode == "check_json":
+            payload = {
+                "file": filename,
+                "ok": len(errors) == 0,
+                "error_count": len(errors),
+                "warning_count": len(diags) - len(errors),
+                "diagnostics": [d.to_dict() for d in diags],
+            }
+            return json.dumps({"ok": len(errors) == 0, "exit_code": 1 if errors else 0, "stdout": json.dumps(payload, indent=2), "stderr": ""})
+        lines = [format_diagnostic(d, filename, source_lines) for d in diags]
+        if not diags:
+            lines.append(f"{filename}: ok (no static taint or capability issues)")
+        else:
+            lines.append(f"\\nSummary: {len(errors)} error(s), {len(diags) - len(errors)} warning(s)")
+        return json.dumps({"ok": len(errors) == 0, "exit_code": 1 if errors else 0, "stdout": "\\n".join(lines), "stderr": ""})
+
+    if mode == "run_strict":
+        diags = check_program(program)
+        errors = [d for d in diags if d.severity == "error"]
+        if errors:
+            err_lines = [format_diagnostic(d, filename, source_lines) for d in diags]
+            return json.dumps({"ok": False, "exit_code": 1, "stdout": "", "stderr": "\\n".join(err_lines)})
+
+    interp = Interpreter()
+    try:
+        out = interp.run(program)
+        return json.dumps({"ok": True, "exit_code": 0, "stdout": "\\n".join(str(x) for x in out), "stderr": ""})
+    except GkRuntimeError as exc:
+        return json.dumps({"ok": False, "exit_code": 1, "stdout": "", "stderr": _fmt_err("gk error", exc, filename, source_lines)})
+`;
+
+    const editor = document.getElementById("editor");
+    const output = document.getElementById("output");
+    const presetEl = document.getElementById("preset");
+    const modeEl = document.getElementById("mode");
+    const runBtn = document.getElementById("runBtn");
+    const checkBtn = document.getElementById("checkBtn");
+    const shareBtn = document.getElementById("shareBtn");
+    const copyBtn = document.getElementById("copyBtn");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const filenameEl = document.getElementById("filename");
+    const cmdLabel = document.getElementById("cmdLabel");
+    const exitBadge = document.getElementById("exitBadge");
+    const toastEl = document.getElementById("toast");
+
+    let pyodide = null;
+    let currentFile = PRESETS.unsafe_ci_demo.file;
+    let lastPlainOutput = "";
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      setTimeout(() => toastEl.classList.remove("show"), 2000);
+    }
+
+    function encodeCode(str) {
+      return btoa(unescape(encodeURIComponent(str)));
+    }
+    function decodeCode(b64) {
+      return decodeURIComponent(escape(atob(b64)));
+    }
+
+    function loadInitialCode() {
+      const hash = window.location.hash || "";
+      if (hash.startsWith("#code=")) {
+        try {
+          editor.value = decodeCode(hash.slice(6));
+          currentFile = "shared.gk";
+          filenameEl.textContent = currentFile;
+          return;
+        } catch (_) {}
+      }
+      const p = PRESETS[presetEl.value] || PRESETS.unsafe_ci_demo;
+      editor.value = p.code;
+      currentFile = p.file;
+      filenameEl.textContent = currentFile;
+    }
+
+    function execute(overrideMode) {
+      if (!pyodide) return;
+      const mode = overrideMode || modeEl.value;
+      if (overrideMode) modeEl.value = overrideMode;
+      cmdLabel.textContent = `$ ${MODE_CMD[mode]} ${currentFile}`;
+
+      const t0 = performance.now();
+      pyodide.globals.set("_gk_src", editor.value);
+      pyodide.globals.set("_gk_mode", mode);
+      pyodide.globals.set("_gk_file", currentFile);
+      const raw = pyodide.runPython("run_gk(_gk_src, _gk_mode, _gk_file)");
+      const elapsed = Math.round(performance.now() - t0);
+      const res = JSON.parse(raw);
+
+      output.innerHTML = "";
+      if (res.stdout) {
+        const span = document.createElement("span");
+        span.textContent = res.stdout;
+        output.appendChild(span);
+      }
+      if (res.stderr) {
+        const span = document.createElement("span");
+        span.className = "out-stderr";
+        span.textContent = (res.stdout ? "\n" : "") + res.stderr;
+        output.appendChild(span);
+      }
+      if (!res.stdout && !res.stderr) {
+        const span = document.createElement("span");
+        span.className = "out-muted";
+        span.textContent = "(no output)";
+        output.appendChild(span);
+      }
+
+      lastPlainOutput = [res.stdout, res.stderr].filter(Boolean).join("\n");
+      exitBadge.innerHTML = `<span class="exit-pill ${res.exit_code === 0 ? "exit-ok" : "exit-fail"}">exit ${res.exit_code} · ${elapsed}ms</span>`;
+    }
+
+    async function boot() {
+      loadInitialCode();
+      try {
+        const gkFiles = [
+          "__init__.py",
+          "ast_nodes.py",
+          "checker.py",
+          "cli.py",
+          "ffi_bridge.py",
+          "interpreter.py",
+          "lexer.py",
+          "parser.py"
+        ];
+        const rawBase = "https://raw.githubusercontent.com/kukrejaagirish/gk/main/gk/";
+        const [py, entries] = await Promise.all([
+          loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/" }),
+          Promise.all(gkFiles.map(async (name) => {
+            const r = await fetch(`${rawBase}${name}`);
+            if (!r.ok) throw new Error(`Failed to fetch ${name} (${r.status})`);
+            return [name, await r.text()];
+          }))
+        ]);
+        const bundle = Object.fromEntries(entries);
+        py.FS.mkdirTree("/gk");
+        for (const [name, content] of Object.entries(bundle)) {
+          py.FS.writeFile(`/gk/${name}`, content);
+        }
+        py.runPython("import sys; sys.path.insert(0, '/')");
+        py.runPython(RUNNER_PY);
+        pyodide = py;
+
+        statusDot.classList.add("ready");
+        statusText.textContent = "Ready (local Pyodide)";
+        runBtn.disabled = false;
+        checkBtn.disabled = false;
+        execute();
+      } catch (err) {
+        statusDot.classList.add("error");
+        statusText.textContent = "Runtime failed to load";
+        output.innerHTML = `<span class="out-stderr">Could not load browser runtime: ${err.message}</span>`;
+      }
+    }
+
+    presetEl.addEventListener("change", () => {
+      const p = PRESETS[presetEl.value];
+      if (!p) return;
+      editor.value = p.code;
+      currentFile = p.file;
+      filenameEl.textContent = currentFile;
+      history.replaceState(null, "", window.location.pathname);
+      execute();
+    });
+
+    modeEl.addEventListener("change", () => execute());
+    runBtn.addEventListener("click", () => execute(modeEl.value === "check" ? "run" : modeEl.value));
+    checkBtn.addEventListener("click", () => execute("check"));
+
+    editor.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        execute();
+      } else if (e.key === "Tab") {
+        e.preventDefault();
+        const s = editor.selectionStart;
+        const end = editor.selectionEnd;
+        editor.value = editor.value.substring(0, s) + "  " + editor.value.substring(end);
+        editor.selectionStart = editor.selectionEnd = s + 2;
+      }
+    });
+
+    shareBtn.addEventListener("click", async () => {
+      const url = `${window.location.origin}${window.location.pathname}#code=${encodeCode(editor.value)}`;
+      history.replaceState(null, "", `#code=${encodeCode(editor.value)}`);
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("Share link copied!");
+      } catch (_) {
+        showToast("URL updated — copy from address bar");
+      }
+    });
+
+    copyBtn.addEventListener("click", async () => {
+      if (!lastPlainOutput) return;
+      try {
+        await navigator.clipboard.writeText(lastPlainOutput);
+        showToast("Output copied!");
+      } catch (_) {
+        showToast("Could not copy output");
+      }
+    });
+
+    boot();
+  </script>
+</body>
+</html>
