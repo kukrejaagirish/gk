@@ -22,7 +22,7 @@ gk check app.gk
 gk run --strict app.gk
 ```
 
-> **Status:** v0.2.1 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are enforced both against script declarations and host CLI policies (`--allow-cap fs,net`, `--allow-cap none`, `--deny-cap exec`), so untrusted scripts cannot self-grant privileged effects.
+> **Status:** v0.2.2 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are enforced both against script declarations and host CLI policies (`--allow-cap fs,net`, `--allow-cap none`, `--deny-cap exec`), so untrusted scripts cannot self-grant privileged effects.
 
 ## Why gk
 
@@ -167,7 +167,7 @@ before the script ever runs. Add it to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/kukrejaagirish/gk
-    rev: v0.2.1  # bump as new releases are cut
+    rev: v0.2.2  # bump as new releases are cut
     hooks:
       - id: gk-check
 ```

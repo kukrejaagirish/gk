@@ -291,6 +291,14 @@
         <option value="ast">gk ast</option>
         <option value="tokens">gk tokens</option>
       </select>
+      <select id="policy" aria-label="Host capability policy">
+        <option value="">Policy: default</option>
+        <option value="allow_fs_net">--allow-cap fs,net</option>
+        <option value="deny_exec">--deny-cap exec</option>
+        <option value="allow_none">--allow-cap none</option>
+        <option value="allow_fs">--allow-cap fs</option>
+        <option value="allow_net">--allow-cap net</option>
+      </select>
       <button id="runBtn" class="btn-run" disabled>Run</button>
       <button id="checkBtn" class="btn-check" disabled>Static Check</button>
       <button id="shareBtn" title="Copy shareable link">Share</button>
@@ -441,7 +449,21 @@ def _fmt_err(kind, exc, filename, source_lines):
         )
     return f"{kind}: {exc}"
 
-def run_gk(source, mode="run", filename="playground.gk"):
+def _policy_caps(policy):
+    if policy == "allow_fs_net":
+        return {"fs", "net"}, None
+    if policy == "deny_exec":
+        return None, {"exec"}
+    if policy == "allow_none":
+        return set(), None
+    if policy == "allow_fs":
+        return {"fs"}, None
+    if policy == "allow_net":
+        return {"net"}, None
+    return None, None
+
+def run_gk(source, mode="run", filename="playground.gk", policy=""):
+    allowed_caps, denied_caps = _policy_caps(policy)
     source_lines = source.splitlines()
     if mode == "tokens":
         try:
@@ -459,7 +481,7 @@ def run_gk(source, mode="run", filename="playground.gk"):
         return json.dumps({"ok": True, "exit_code": 0, "stdout": pprint.pformat(program), "stderr": ""})
 
     if mode in ("check", "check_json"):
-        diags = check_program(program)
+        diags = check_program(program, allowed_caps=allowed_caps, denied_caps=denied_caps)
         errors = [d for d in diags if d.severity == "error"]
         if mode == "check_json":
             payload = {
@@ -478,13 +500,13 @@ def run_gk(source, mode="run", filename="playground.gk"):
         return json.dumps({"ok": len(errors) == 0, "exit_code": 1 if errors else 0, "stdout": "\\n".join(lines), "stderr": ""})
 
     if mode == "run_strict":
-        diags = check_program(program)
+        diags = check_program(program, allowed_caps=allowed_caps, denied_caps=denied_caps)
         errors = [d for d in diags if d.severity == "error"]
         if errors:
             err_lines = [format_diagnostic(d, filename, source_lines) for d in diags]
             return json.dumps({"ok": False, "exit_code": 1, "stdout": "", "stderr": "\\n".join(err_lines)})
 
-    interp = Interpreter()
+    interp = Interpreter(allowed_caps=allowed_caps, denied_caps=denied_caps)
     try:
         out = interp.run(program)
         return json.dumps({"ok": True, "exit_code": 0, "stdout": "\\n".join(str(x) for x in out), "stderr": ""})
@@ -496,6 +518,15 @@ def run_gk(source, mode="run", filename="playground.gk"):
     const output = document.getElementById("output");
     const presetEl = document.getElementById("preset");
     const modeEl = document.getElementById("mode");
+    const policyEl = document.getElementById("policy");
+    const POLICY_FLAGS = {
+      "": "",
+      allow_fs_net: "--allow-cap fs,net",
+      deny_exec: "--deny-cap exec",
+      allow_none: "--allow-cap none",
+      allow_fs: "--allow-cap fs",
+      allow_net: "--allow-cap net",
+    };
     const runBtn = document.getElementById("runBtn");
     const checkBtn = document.getElementById("checkBtn");
     const shareBtn = document.getElementById("shareBtn");
@@ -544,13 +575,17 @@ def run_gk(source, mode="run", filename="playground.gk"):
       if (!pyodide) return;
       const mode = overrideMode || modeEl.value;
       if (overrideMode) modeEl.value = overrideMode;
-      cmdLabel.textContent = `$ ${MODE_CMD[mode]} ${currentFile}`;
+      const policy = policyEl.value || "";
+      const flag = POLICY_FLAGS[policy] ? ` ${POLICY_FLAGS[policy]}` : "";
+      const showFlag = mode !== "ast" && mode !== "tokens" ? flag : "";
+      cmdLabel.textContent = `$ ${MODE_CMD[mode]}${showFlag} ${currentFile}`;
 
       const t0 = performance.now();
       pyodide.globals.set("_gk_src", editor.value);
       pyodide.globals.set("_gk_mode", mode);
       pyodide.globals.set("_gk_file", currentFile);
-      const raw = pyodide.runPython("run_gk(_gk_src, _gk_mode, _gk_file)");
+      pyodide.globals.set("_gk_policy", policy);
+      const raw = pyodide.runPython("run_gk(_gk_src, _gk_mode, _gk_file, _gk_policy)");
       const elapsed = Math.round(performance.now() - t0);
       const res = JSON.parse(raw);
 
@@ -631,6 +666,7 @@ def run_gk(source, mode="run", filename="playground.gk"):
     });
 
     modeEl.addEventListener("change", () => execute());
+    policyEl.addEventListener("change", () => execute());
     runBtn.addEventListener("click", () => execute(modeEl.value === "check" ? "run" : modeEl.value));
     checkBtn.addEventListener("click", () => execute("check"));
 
