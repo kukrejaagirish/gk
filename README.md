@@ -36,31 +36,35 @@ Most scripting languages treat security as an afterthought bolted on with linter
 
 ## Live Terminal Demos
 
-### 1. Static Taint & Capability Checker (v0.2.0)
+### 1. Host-Enforced Capability Policy (v0.2.2)
+
+![gk v0.2.2 host-enforced capability policy demo](docs/images/08-host-capability-policy.svg)
+
+### 2. Static Taint & Capability Checker (v0.2.0)
 
 ![gk check static taint and capability analyzer](docs/images/05-static-checker-ci.png)
 
-### 2. Loops, Arrays, Maps & Element-Level Taint Tracking (v0.2.0)
+### 3. Loops, Arrays, Maps & Element-Level Taint Tracking (v0.2.0)
 
 ![gk v0.2 loops maps and tests demo](docs/images/06-loops-and-data.png)
 
-### 3. Hello World & C ABI FFI (foreign outputs tainted by default)
+### 4. Hello World & C ABI FFI (foreign outputs tainted by default)
 
 ![gk hello and C ABI FFI demo](docs/images/01-hello-and-c-ffi.png)
 
-### 4. Runtime Taint Tracking (sanitized allowed vs raw sink blocked)
+### 5. Runtime Taint Tracking (sanitized allowed vs raw sink blocked)
 
 ![gk taint tracking demo](docs/images/02-taint-tracking.png)
 
-### 5. Capability-Gated Effects (`cap fs` required for file reads)
+### 6. Capability-Gated Effects (`cap fs` required for file reads)
 
 ![gk capability gates demo](docs/images/03-capability-gates.png)
 
-### 6. Unit Tests & AST Inspector
+### 7. Unit Tests & AST Inspector
 
 ![gk tests and AST inspector](docs/images/04-tests-and-ast.png)
 
-### 7. Windows CMD (`pip install gk-lang` v0.2.1 from PyPI)
+### 8. Windows CMD (`pip install gk-lang` v0.2.1 from PyPI)
 
 ![gk check running on Windows CMD from PyPI](docs/images/07-windows-cmd-check.png)
 
@@ -211,6 +215,7 @@ docs/
     05-static-checker-ci.png
     06-loops-and-data.png
     07-windows-cmd-check.png
+    08-host-capability-policy.svg
 tests/
   test_gk.py
 ARCHITECTURE.md
