@@ -8,6 +8,7 @@ from .lexer import LexError, tokenize
 from .parser import ParseError, parse_source
 from .interpreter import Interpreter, GkRuntimeError
 from .checker import check_program, format_diagnostic
+from .sarif import build_sarif_report
 
 VALID_CAPS: Set[str] = {"fs", "net", "exec"}
 
@@ -89,7 +90,7 @@ def main(argv=None) -> int:
     if len(args) < 2 or args[0] not in ("run", "check", "ast", "tokens"):
         print(
             "usage: gk <run [--strict] [--allow-cap CAPS] [--deny-cap CAPS]|"
-            "check [--json] [--allow-cap CAPS] [--deny-cap CAPS]|ast|tokens> <file.gk>",
+            "check [--json|--sarif] [--allow-cap CAPS] [--deny-cap CAPS]|ast|tokens> <file.gk>",
             file=sys.stderr,
         )
         print("       gk --version", file=sys.stderr)
@@ -134,6 +135,9 @@ def main(argv=None) -> int:
         return 0
 
     if cmd == "check":
+        if "--json" in flags and "--sarif" in flags:
+            print("error: --json and --sarif are mutually exclusive", file=sys.stderr)
+            return 2
         diags = check_program(program, allowed_caps=allowed_caps, denied_caps=denied_caps)
         errors = [d for d in diags if d.severity == "error"]
         if "--json" in flags:
@@ -145,6 +149,9 @@ def main(argv=None) -> int:
                 "diagnostics": [d.to_dict() for d in diags],
             }
             print(json.dumps(payload, indent=2))
+        elif "--sarif" in flags:
+            sarif_report = build_sarif_report([(str(filepath), diags)])
+            print(json.dumps(sarif_report, indent=2))
         else:
             for d in diags:
                 print(format_diagnostic(d, str(filepath), source_lines))

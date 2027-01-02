@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gk-lang"
-version = "0.2.2"
+version = "0.2.3"
 description = "Minimalist, security-first scripting language with built-in taint tracking, capability gates, static checking, and a C ABI interop architecture."
 readme = "README.md"
 requires-python = ">=3.10"

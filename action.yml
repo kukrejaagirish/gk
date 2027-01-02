@@ -10,6 +10,9 @@ inputs:
   fail-on-warnings:
     description: Fail when the checker reports warnings as well as errors
     default: "false"
+  sarif-file:
+    description: Optional path to write a combined SARIF 2.1.0 report for GitHub Code Scanning
+    default: ""
 runs:
   using: composite
   steps:
@@ -24,4 +27,5 @@ runs:
       env:
         GK_CHECK_PATHS: ${{ inputs.paths }}
         GK_FAIL_ON_WARNINGS: ${{ inputs.fail-on-warnings }}
+        GK_SARIF_FILE: ${{ inputs.sarif-file }}
       run: python "$GITHUB_ACTION_PATH/.github/action/check.py"

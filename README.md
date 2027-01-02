@@ -22,7 +22,7 @@ gk check app.gk
 gk run --strict app.gk
 ```
 
-> **Status:** v0.2.2 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are enforced both against script declarations and host CLI policies (`--allow-cap fs,net`, `--allow-cap none`, `--deny-cap exec`), so untrusted scripts cannot self-grant privileged effects.
+> **Status:** v0.2.3 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are enforced both against script declarations and host CLI policies (`--allow-cap fs,net`, `--allow-cap none`, `--deny-cap exec`), so untrusted scripts cannot self-grant privileged effects.
 
 ## Why gk
 
@@ -171,7 +171,7 @@ before the script ever runs. Add it to your `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/kukrejaagirish/gk
-    rev: v0.2.2  # bump as new releases are cut
+    rev: v0.2.3  # bump as new releases are cut
     hooks:
       - id: gk-check
 ```
@@ -187,10 +187,11 @@ gk/
   lexer.py        Tokenizer with line/column positions
   ast_nodes.py    Typed AST dataclasses
   parser.py       Recursive-descent parser (loops, arrays, maps, ops)
-  checker.py      Static taint & capability analyzer (`gk check`, `--json`)
+  checker.py      Static taint & capability analyzer (`gk check`, `--json`, `--sarif`)
+  sarif.py        SARIF 2.1.0 report formatter for GitHub Code Scanning
   interpreter.py  Tree-walk interpreter with element-level taint & caps
   ffi_bridge.py   Minimal Python/C ABI bridge (foreign outputs tainted)
-  cli.py          CLI (`run [--strict]`, `check [--json]`, `ast`, `tokens`)
+  cli.py          CLI (`run [--strict]`, `check [--json|--sarif]`, `ast`, `tokens`)
 examples/
   hello.gk
   taint_demo.gk
@@ -228,7 +229,7 @@ pyproject.toml
 - **v0.2.2 / main:** host-enforced CLI capability policy (`--allow-cap`, `--deny-cap`, `POLICY_DENIED_CAP`) + zero-backend Pyodide browser playground
 - **v0.3:** shared IR and bytecode VM
 - **v0.4:** real Rust `cdylib` and live compiled `.so`/`.dylib` FFI loader in `gk`, plus Python `ctypes` and R `.Call` bridges
-- **v0.5:** SARIF output for GitHub Code Scanning (`gk-lang` published to PyPI in v0.2.1)
+- **v0.2.3:** SARIF 2.1.0 output (`gk check --sarif`) + GitHub Action `sarif-file` input for GitHub Code Scanning
 
 ## Contributors
 

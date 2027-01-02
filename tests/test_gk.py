@@ -562,5 +562,119 @@ class TestHostCapabilityPolicy(unittest.TestCase):
         finally:
             Path(tmp_path).unlink(missing_ok=True)
 
+
+class TestGkSarif(unittest.TestCase):
+    def test_sarif_report_structure_and_rules(self):
+        from gk import __version__
+        from gk.sarif import SARIF_SCHEMA, SARIF_VERSION, build_sarif_report
+
+        code = (
+            "cap exec\n"
+            "cap fs\n"
+            'let raw = ffi_call("py:upper", "whoami")\n'
+            "print exec(raw)\n"
+            'print http_get("https://example.com/health")\n'
+        )
+        diags = check_program(parse_source(code), denied_caps={"exec"})
+        report = build_sarif_report([("examples/unsafe_ci_demo.gk", diags)])
+
+        self.assertEqual(report["$schema"], SARIF_SCHEMA)
+        self.assertEqual(report["version"], SARIF_VERSION)
+        self.assertEqual(len(report["runs"]), 1)
+
+        driver = report["runs"][0]["tool"]["driver"]
+        self.assertEqual(driver["name"], "gk-lang")
+        self.assertEqual(driver["version"], __version__)
+        rule_ids = {r["id"] for r in driver["rules"]}
+        self.assertEqual(
+            rule_ids,
+            {"POLICY_DENIED_CAP", "MISSING_CAP", "TAINTED_SINK", "UNUSED_CAP"},
+        )
+
+        results = report["runs"][0]["results"]
+        found = {(r["ruleId"], r["level"]) for r in results}
+        self.assertIn(("POLICY_DENIED_CAP", "error"), found)
+        self.assertIn(("TAINTED_SINK", "error"), found)
+        self.assertIn(("MISSING_CAP", "error"), found)
+        self.assertIn(("UNUSED_CAP", "warning"), found)
+        for r in results:
+            loc = r["locations"][0]["physicalLocation"]
+            self.assertEqual(loc["artifactLocation"]["uri"], "examples/unsafe_ci_demo.gk")
+            self.assertGreaterEqual(loc["region"]["startLine"], 1)
+            self.assertGreaterEqual(loc["region"]["startColumn"], 1)
+
+    def test_sarif_clean_script_has_empty_results(self):
+        from gk.sarif import build_sarif_report
+
+        diags = check_program(parse_source('print "hello"\n'))
+        report = build_sarif_report([("examples/hello.gk", diags)])
+        self.assertEqual(report["runs"][0]["results"], [])
+
+    def test_cli_check_sarif_exit_codes_and_mutual_exclusion(self):
+        import json
+        import tempfile
+
+        unsafe = str(Path(__file__).resolve().parents[1] / "examples/unsafe_ci_demo.gk")
+        safe = str(Path(__file__).resolve().parents[1] / "examples/hello.gk")
+
+        out_buf = io.StringIO()
+        with redirect_stdout(out_buf):
+            rc = cli_main(["check", "--sarif", unsafe])
+        self.assertEqual(rc, 1)
+        payload = json.loads(out_buf.getvalue())
+        self.assertEqual(payload["version"], "2.1.0")
+        self.assertGreater(len(payload["runs"][0]["results"]), 0)
+
+        out_buf = io.StringIO()
+        with redirect_stdout(out_buf):
+            rc = cli_main(["check", "--sarif", safe])
+        self.assertEqual(rc, 0)
+        payload = json.loads(out_buf.getvalue())
+        self.assertEqual(payload["runs"][0]["results"], [])
+
+        err_buf = io.StringIO()
+        with redirect_stderr(err_buf):
+            rc = cli_main(["check", "--json", "--sarif", safe])
+        self.assertEqual(rc, 2)
+        self.assertIn("mutually exclusive", err_buf.getvalue())
+
+    def test_action_runner_writes_sarif_file(self):
+        import json
+        import os
+        import runpy
+        import subprocess
+        import sys
+        import tempfile
+        from unittest.mock import patch
+
+        root = Path(__file__).resolve().parents[1]
+        runner = runpy.run_path(str(root / ".github/action/check.py"))["main"]
+        unsafe = root / "examples/unsafe_ci_demo.gk"
+        real_run = subprocess.run
+
+        def run_checker(args, **kwargs):
+            return real_run([sys.executable, "-m", "gk.cli", *args[1:]], **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sarif_out = Path(tmp) / "reports" / "gk.sarif"
+            summary = Path(tmp) / "summary.md"
+            with patch.dict(
+                os.environ,
+                {
+                    "GK_CHECK_PATHS": str(unsafe),
+                    "GK_FAIL_ON_WARNINGS": "false",
+                    "GK_SARIF_FILE": str(sarif_out),
+                    "GITHUB_STEP_SUMMARY": str(summary),
+                },
+            ):
+                with patch("subprocess.run", side_effect=run_checker):
+                    with redirect_stdout(io.StringIO()):
+                        self.assertEqual(runner(), 1)
+            self.assertTrue(sarif_out.exists())
+            data = json.loads(sarif_out.read_text(encoding="utf-8"))
+            self.assertEqual(data["version"], "2.1.0")
+            self.assertEqual(data["runs"][0]["tool"]["driver"]["name"], "gk-lang")
+            self.assertGreaterEqual(len(data["runs"][0]["results"]), 3)
+
 if __name__ == "__main__":
     unittest.main()
