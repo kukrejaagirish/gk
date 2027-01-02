@@ -2,11 +2,14 @@ import json
 import pprint
 import sys
 from pathlib import Path
+from typing import List, Optional, Set, Tuple
 from . import __version__
 from .lexer import LexError, tokenize
 from .parser import ParseError, parse_source
 from .interpreter import Interpreter, GkRuntimeError
 from .checker import check_program, format_diagnostic
+
+VALID_CAPS: Set[str] = {"fs", "net", "exec"}
 
 
 def _print_error_with_span(kind: str, exc: Exception, filepath: Path, source_lines) -> None:
@@ -20,6 +23,62 @@ def _print_error_with_span(kind: str, exc: Exception, filepath: Path, source_lin
         print(f"{kind}: {exc}", file=sys.stderr)
 
 
+def _parse_cap_values(raw: str, flag_name: str, allow_none: bool) -> Set[str]:
+    parts = [p.strip().lower() for p in raw.split(",") if p.strip()]
+    if not parts:
+        raise ValueError(f"{flag_name} requires a capability name ({', '.join(sorted(VALID_CAPS))}" + (", or none)" if allow_none else ")"))
+    if allow_none and parts == ["none"]:
+        return set()
+    invalid = [p for p in parts if p not in VALID_CAPS]
+    if invalid:
+        raise ValueError(
+            f"unknown capability {invalid[0]!r} for {flag_name}; valid options: {', '.join(sorted(VALID_CAPS))}"
+            + (", none" if allow_none else "")
+        )
+    return set(parts)
+
+
+def _parse_args(raw_args: List[str]) -> Tuple[Set[str], List[str], Optional[Set[str]], Set[str]]:
+    flags: Set[str] = set()
+    paths: List[str] = []
+    allowed_caps: Optional[Set[str]] = None
+    denied_caps: Set[str] = set()
+
+    i = 0
+    while i < len(raw_args):
+        arg = raw_args[i]
+        if arg == "--allow-cap":
+            if i + 1 >= len(raw_args):
+                raise ValueError("--allow-cap requires a value (e.g. fs, net, exec, or none)")
+            parsed = _parse_cap_values(raw_args[i + 1], "--allow-cap", allow_none=True)
+            allowed_caps = parsed if allowed_caps is None else allowed_caps | parsed
+            i += 2
+            continue
+        if arg.startswith("--allow-cap="):
+            parsed = _parse_cap_values(arg.split("=", 1)[1], "--allow-cap", allow_none=True)
+            allowed_caps = parsed if allowed_caps is None else allowed_caps | parsed
+            i += 1
+            continue
+        if arg == "--deny-cap":
+            if i + 1 >= len(raw_args):
+                raise ValueError("--deny-cap requires a value (e.g. fs, net, or exec)")
+            denied_caps |= _parse_cap_values(raw_args[i + 1], "--deny-cap", allow_none=False)
+            i += 2
+            continue
+        if arg.startswith("--deny-cap="):
+            denied_caps |= _parse_cap_values(arg.split("=", 1)[1], "--deny-cap", allow_none=False)
+            i += 1
+            continue
+        if arg.startswith("--"):
+            flags.add(arg)
+            i += 1
+            continue
+        paths.append(arg)
+        i += 1
+
+    return flags, paths, allowed_caps, denied_caps
+
+
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
 
@@ -28,13 +87,20 @@ def main(argv=None) -> int:
         return 0
 
     if len(args) < 2 or args[0] not in ("run", "check", "ast", "tokens"):
-        print("usage: gk <run [--strict]|check [--json]|ast|tokens> <file.gk>", file=sys.stderr)
+        print(
+            "usage: gk <run [--strict] [--allow-cap CAPS] [--deny-cap CAPS]|"
+            "check [--json] [--allow-cap CAPS] [--deny-cap CAPS]|ast|tokens> <file.gk>",
+            file=sys.stderr,
+        )
         print("       gk --version", file=sys.stderr)
         return 2
 
     cmd = args[0]
-    flags = [a for a in args[1:] if a.startswith("--")]
-    paths = [a for a in args[1:] if not a.startswith("--")]
+    try:
+        flags, paths, allowed_caps, denied_caps = _parse_args(args[1:])
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
 
     if not paths:
         print(f"usage: gk {cmd} <file.gk>", file=sys.stderr)
@@ -68,7 +134,7 @@ def main(argv=None) -> int:
         return 0
 
     if cmd == "check":
-        diags = check_program(program)
+        diags = check_program(program, allowed_caps=allowed_caps, denied_caps=denied_caps)
         errors = [d for d in diags if d.severity == "error"]
         if "--json" in flags:
             payload = {
@@ -89,14 +155,14 @@ def main(argv=None) -> int:
         return 1 if errors else 0
 
     if "--strict" in flags:
-        diags = check_program(program)
+        diags = check_program(program, allowed_caps=allowed_caps, denied_caps=denied_caps)
         errors = [d for d in diags if d.severity == "error"]
         if errors:
             for d in diags:
                 print(format_diagnostic(d, str(filepath), source_lines), file=sys.stderr)
             return 1
 
-    interp = Interpreter()
+    interp = Interpreter(allowed_caps=allowed_caps, denied_caps=denied_caps)
     try:
         out = interp.run(program)
     except GkRuntimeError as exc:

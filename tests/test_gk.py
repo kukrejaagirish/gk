@@ -459,5 +459,108 @@ class TestAuditRegressions(unittest.TestCase):
         self.assertTrue(any(d.code == "TAINTED_SINK" for d in tainted_rec))
 
 
+
+
+class TestHostCapabilityPolicy(unittest.TestCase):
+    def test_runtime_allow_cap_blocks_self_declared_exec(self):
+        src = """
+        cap exec
+        cap fs
+        print read_file("notes.txt")
+        print exec("id")
+        """
+        prog = parse_source(src)
+        with self.assertRaises(SecurityError) as ctx:
+            Interpreter(allowed_caps={"fs"}).run(prog)
+        self.assertIn("--allow-cap", str(ctx.exception))
+
+    def test_runtime_allow_cap_none_blocks_all_sinks(self):
+        src = """
+        cap fs
+        print read_file("notes.txt")
+        """
+        prog = parse_source(src)
+        with self.assertRaises(SecurityError) as ctx:
+            Interpreter(allowed_caps=set()).run(prog)
+        self.assertIn("--allow-cap", str(ctx.exception))
+
+    def test_runtime_deny_cap_overrides_allow_and_script_cap(self):
+        src = """
+        cap fs
+        cap net
+        print read_file("notes.txt")
+        print http_get("https://example.com")
+        """
+        prog = parse_source(src)
+        with self.assertRaises(SecurityError) as ctx:
+            Interpreter(allowed_caps={"fs", "net"}, denied_caps={"net"}).run(prog)
+        self.assertIn("--deny-cap", str(ctx.exception))
+
+    def test_runtime_allow_cap_permits_declared_and_allowed(self):
+        src = """
+        cap fs
+        print read_file("notes.txt")
+        """
+        prog = parse_source(src)
+        out = Interpreter(allowed_caps={"fs"}).run(prog)
+        self.assertEqual(out, ["[sim:read_file] notes.txt [tainted]"])
+
+    def test_static_checker_policy_denied_cap(self):
+        src = """
+        cap exec
+        cap fs
+        print read_file("config.toml")
+        print exec("uname -a")
+        """
+        prog = parse_source(src)
+        diags = check_program(prog, allowed_caps={"fs"})
+        codes = [d.code for d in diags if d.severity == "error"]
+        self.assertIn("POLICY_DENIED_CAP", codes)
+        self.assertEqual(len(codes), 1)
+
+    def test_cli_allow_and_deny_cap_flags(self):
+        import json
+        import tempfile
+        import io
+        from contextlib import redirect_stdout, redirect_stderr
+
+        src = """
+        cap fs
+        cap exec
+        print read_file("a.txt")
+        print exec("ls")
+        """
+        with tempfile.NamedTemporaryFile("w", suffix=".gk", delete=False, encoding="utf-8") as tmp:
+            tmp.write(src)
+            tmp_path = tmp.name
+
+        try:
+            out_buf = io.StringIO()
+            with redirect_stdout(out_buf):
+                rc = cli_main(["check", "--json", "--allow-cap", "fs", tmp_path])
+            self.assertEqual(rc, 1)
+            payload = json.loads(out_buf.getvalue())
+            self.assertFalse(payload["ok"])
+            self.assertEqual(payload["diagnostics"][0]["code"], "POLICY_DENIED_CAP")
+
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = cli_main(["run", "--deny-cap=exec", tmp_path])
+            self.assertEqual(rc, 1)
+            self.assertIn("--deny-cap", err_buf.getvalue())
+
+            out_buf = io.StringIO()
+            with redirect_stdout(out_buf):
+                rc = cli_main(["run", "--allow-cap", "fs,exec", tmp_path])
+            self.assertEqual(rc, 0)
+            self.assertIn("[sim:exec] ls", out_buf.getvalue())
+
+            err_buf = io.StringIO()
+            with redirect_stderr(err_buf):
+                rc = cli_main(["run", "--allow-cap", "bogus", tmp_path])
+            self.assertEqual(rc, 2)
+        finally:
+            Path(tmp_path).unlink(missing_ok=True)
+
 if __name__ == "__main__":
     unittest.main()

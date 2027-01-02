@@ -6,10 +6,11 @@
 ![Release](https://img.shields.io/github/v/release/kukrejaagirish/gk)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB.svg)
 ![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-0b0f14.svg)
+[![Try in Browser](https://img.shields.io/badge/playground-Try%20in%20Browser-2ea44f.svg)](https://kukrejaagirish.github.io/gk/playground.html)
 
 **A minimalist, security-first scripting language by Girish Ramesh Kukreja where untrusted data is tainted by default, privileged effects require explicit capability gates, and unsafe flows fail both in CI and at runtime.**
 
-🌐 **Project site & docs:** [https://kukrejaagirish.github.io/gk/](https://kukrejaagirish.github.io/gk/) · 📝 **Technical deep-dive:** [Hashnode article](https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates) · 📦 **PyPI:** [`gk-lang`](https://pypi.org/project/gk-lang/)
+⚡ **Try in Browser (zero install):** [Interactive Playground](https://kukrejaagirish.github.io/gk/playground.html) · 🌐 **Project site & docs:** [https://kukrejaagirish.github.io/gk/](https://kukrejaagirish.github.io/gk/) · 📝 **Technical deep-dive:** [Hashnode article](https://girishkukreja.hashnode.dev/scripting-languages-bolt-security-on-afterward-so-i-built-gk-with-taint-tracking-and-capability-gates) · 📦 **PyPI:** [`gk-lang`](https://pypi.org/project/gk-lang/)
 
 > *Note:* `gk` (`gk-lang`) is a security-first scripting language focused on taint tracking, capability gates, and static analysis (`gk check`). It is unrelated to Charles Hall's `cmh25/gk` k-style array programming language.
 
@@ -21,7 +22,7 @@ gk check app.gk
 gk run --strict app.gk
 ```
 
-> **Status:** v0.2.1 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are currently self-declared inside scripts for CI auditing and least-privilege clarity; CLI/host-enforced capability policy (e.g. `--allow-cap`) is planned on the roadmap.
+> **Status:** v0.2.1 (pure-Python reference interpreter + static analyzer, zero external dependencies). Built-in privileged sinks (`exec()`, `read_file()`, `http_get()`) currently run in **safe simulated demo mode** (`[sim:exec]`, `[sim:read_file]`, `[sim:http_get]`) without executing real OS commands, disk reads, or HTTP requests. Capabilities (`cap`) are enforced both against script declarations and host CLI policies (`--allow-cap fs,net`, `--allow-cap none`, `--deny-cap exec`), so untrusted scripts cannot self-grant privileged effects.
 
 ## Why gk
 
@@ -29,7 +30,7 @@ Most scripting languages treat security as an afterthought bolted on with linter
 
 1. **Static taint & capability checker (`gk check`)**: catch tainted flows into sensitive sinks (`exec()`, `read_file()`, `http_get()`), missing `cap` declarations, and unused least-privilege warnings **before execution**. Supports `--json` and non-zero exit codes for CI/GitHub Actions.
 2. **Runtime taint tracking by default**: values from untrusted inputs and foreign FFI calls carry a `tainted` flag at runtime (including element-level tracking inside arrays and maps). Sensitive sinks block tainted data until it passes through a sanitizer (`sanitize_shell()`, `sanitize_path()`, or `sanitize()`). See [`docs/sanitizers.md`](docs/sanitizers.md).
-3. **Explicit capability gates**: privileged effects require top-level `cap` declarations (`cap fs`, `cap net`, `cap exec`) so scripts declare their intended effects explicitly for static review and runtime checks (host/CLI-enforced capability policies are on the roadmap).
+3. **Explicit + host-enforced capability gates**: privileged effects require top-level `cap` declarations (`cap fs`, `cap net`, `cap exec`) **and** can be locked down by the host via `--allow-cap` / `--deny-cap` in both `gk check` and `gk run`.
 4. **Clean general-purpose core**: variables, reassignment, functions, `if`/`else`, `while`, `for ... in ...`, `break`/`continue`, arrays, maps, `range()`, boolean operators (`&&`, `||`, `!`), and `line:col` error spans.
 5. **C ABI interop roadmap**: designed around one shared IR targeting C, C++, Rust, Python, and R over the C ABI. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`examples/c_lib/`](examples/c_lib/).
 
@@ -114,6 +115,24 @@ Running `gk check examples/unsafe_ci_demo.gk` exits with code `1` and reports:
 - `error [TAINTED_SINK]`: tainted data from `ffi:py:upper` reaches `exec()`
 - `error [MISSING_CAP]`: missing `cap net` for `http_get()`
 - `warning [UNUSED_CAP]`: `cap fs` declared but never used
+
+## Host-Enforced Capability Policy
+
+Untrusted scripts cannot bypass the host policy by writing `cap exec` at the top of the file:
+
+```bash
+# Allow only filesystem reads (blocks exec and net even if declared in script)
+gk check --allow-cap fs app.gk
+gk run --strict --allow-cap fs app.gk
+
+# Zero-capability sandbox mode
+gk run --allow-cap none app.gk
+
+# Explicitly block exec while permitting everything else declared
+gk run --deny-cap exec app.gk
+```
+
+Static checks report `error [POLICY_DENIED_CAP]` with exit code `1` before execution, and runtime calls raise `SecurityError`.
 
 ## GitHub Actions
 
@@ -201,9 +220,16 @@ pyproject.toml
 ## Roadmap
 
 - **v0.2 (done):** `while`/`for` loops, `break`/`continue`, arrays/maps with element-level taint, `line:col` error spans, static taint & capability checker (`gk check`, `--json`) and `gk run --strict`, GitHub Actions CI workflow, C ABI sample library
-- **v0.3:** shared IR and bytecode VM, plus CLI/host-enforced capability policy (e.g. `--allow-cap`) so untrusted scripts cannot self-grant capabilities
+- **v0.2.2 / main:** host-enforced CLI capability policy (`--allow-cap`, `--deny-cap`, `POLICY_DENIED_CAP`) + zero-backend Pyodide browser playground
+- **v0.3:** shared IR and bytecode VM
 - **v0.4:** real Rust `cdylib` and live compiled `.so`/`.dylib` FFI loader in `gk`, plus Python `ctypes` and R `.Call` bridges
 - **v0.5:** SARIF output for GitHub Code Scanning (`gk-lang` published to PyPI in v0.2.1)
+
+## Contributors
+
+Thanks to everyone helping build `gk-lang`: [@kukrejaagirish](https://github.com/kukrejaagirish), [@arry043](https://github.com/arry043), [@ramlokesh05](https://github.com/ramlokesh05), and [@theworker02](https://github.com/theworker02).
+
+If `gk` is useful to you, consider giving the repo a ⭐ and checking [`CONTRIBUTING.md`](CONTRIBUTING.md) to pick up an issue or PR!
 
 ## License
 

@@ -50,10 +50,16 @@ class GkValue:
 
 
 class Interpreter:
-    def __init__(self):
+    def __init__(
+        self,
+        allowed_caps: Optional[Set[str]] = None,
+        denied_caps: Optional[Set[str]] = None,
+    ):
         self.globals: Dict[str, GkValue] = {}
         self.functions: Dict[str, ast.FnDecl] = {}
         self.capabilities: Set[str] = set()
+        self.allowed_caps: Optional[Set[str]] = set(allowed_caps) if allowed_caps is not None else None
+        self.denied_caps: Set[str] = set(denied_caps) if denied_caps is not None else set()
         self.output: List[str] = []
 
     def run(self, program: ast.Program) -> List[str]:
@@ -198,6 +204,18 @@ class Interpreter:
             self.exec_stmt(stmt, env)
 
     def _require_cap(self, cap: str, sink: str, line: int = 0, col: int = 0) -> None:
+        if cap in self.denied_caps:
+            raise SecurityError(
+                f"Capability '{cap}' denied by host policy (--deny-cap) when calling '{sink}'.",
+                line,
+                col,
+            )
+        if self.allowed_caps is not None and cap not in self.allowed_caps:
+            raise SecurityError(
+                f"Capability '{cap}' denied by host policy (--allow-cap) when calling '{sink}'.",
+                line,
+                col,
+            )
         if cap not in self.capabilities:
             raise SecurityError(
                 f"Capability '{cap}' required before calling '{sink}'. Add 'cap {cap}' to grant it.",

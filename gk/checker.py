@@ -37,7 +37,13 @@ def _merge_env(a: Dict[str, Optional[str]], b: Dict[str, Optional[str]]) -> Dict
 
 
 class StaticChecker:
-    def __init__(self):
+    def __init__(
+        self,
+        allowed_caps: Optional[Set[str]] = None,
+        denied_caps: Optional[Set[str]] = None,
+    ):
+        self.allowed_caps: Optional[Set[str]] = set(allowed_caps) if allowed_caps is not None else None
+        self.denied_caps: Set[str] = set(denied_caps) if denied_caps is not None else set()
         self.declared_caps: Dict[str, ast.CapStmt] = {}
         self.used_caps: Set[str] = set()
         self.functions: Dict[str, ast.FnDecl] = {}
@@ -244,6 +250,20 @@ class StaticChecker:
             if expr.name in SINKS:
                 req_cap, ret_origin = SINKS[expr.name]
                 self.used_caps.add(req_cap)
+                if emit and req_cap in self.denied_caps:
+                    self._error(
+                        "POLICY_DENIED_CAP",
+                        f"Capability 'cap {req_cap}' required by '{expr.name}()' is denied by host policy (--deny-cap).",
+                        expr.line,
+                        expr.col,
+                    )
+                elif emit and self.allowed_caps is not None and req_cap not in self.allowed_caps:
+                    self._error(
+                        "POLICY_DENIED_CAP",
+                        f"Capability 'cap {req_cap}' required by '{expr.name}()' is denied by host policy (--allow-cap).",
+                        expr.line,
+                        expr.col,
+                    )
                 if emit and req_cap not in self.declared_caps:
                     self._error(
                         "MISSING_CAP",
@@ -293,8 +313,12 @@ class StaticChecker:
         return None
 
 
-def check_program(program: ast.Program) -> List[Diagnostic]:
-    return StaticChecker().check(program)
+def check_program(
+    program: ast.Program,
+    allowed_caps: Optional[Set[str]] = None,
+    denied_caps: Optional[Set[str]] = None,
+) -> List[Diagnostic]:
+    return StaticChecker(allowed_caps=allowed_caps, denied_caps=denied_caps).check(program)
 
 
 def format_diagnostic(diag: Diagnostic, filepath: str, source_lines: List[str]) -> str:
